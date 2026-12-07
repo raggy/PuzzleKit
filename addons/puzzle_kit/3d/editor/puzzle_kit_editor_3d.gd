@@ -188,6 +188,7 @@ var outline_xray_material_by_group_hash: Dictionary[int, Material]
 var fill_material_by_group_hash: Dictionary[int, Material]
 
 var _draw_preview: Node3D
+var _draw_preview_root_node: Node3D
 var _draw_preview_pieces: Array[Piece3D]
 var _draw_preview_extra_pieces: Array[Piece3D]
 var _draw_scene: PackedScene
@@ -1448,9 +1449,6 @@ func _draw_additional_group_outlines() -> void:
     if not _board:
         return
     for piece in _board._pieces:
-        if piece._board != _board:
-            # Part of a nested board
-            continue
         _draw_additional_group_outline_for_piece(piece)
 
 func _clear_additional_group_outline_for_piece(piece: Piece3D) -> void:
@@ -1772,6 +1770,13 @@ func do_input_action(camera: Camera3D, mouse_position: Vector2, click: bool) -> 
                 node3d.add_to_group(group, true)
             _drawing_board.add_child(node3d, true)
             node3d.global_transform = _cursor_piece_container.global_transform
+            if node3d is Piece3D and _draw_preview_root_node is Piece3D:
+                var piece := node3d as Piece3D
+                var preview_piece := _draw_preview_root_node as Piece3D
+                var preview_extra_properties := preview_piece.get_property_values()
+                for property_path in piece._extra_property_paths:
+                    piece.set_value(property_path, preview_extra_properties.get(property_path, null))
+                    piece.set_previous_value(property_path, preview_extra_properties.get(property_path, null))
             var change := AddRemoveChange.create_from(node3d, AddRemoveChange.Action.ADD)
             _paint_changes.append(change)
             for extra_scene in _draw_extra_scenes:
@@ -1830,6 +1835,13 @@ func do_input_action(camera: Camera3D, mouse_position: Vector2, click: bool) -> 
                     node3d.add_to_group(group, true)
                 _drawing_board.add_child(node3d, true)
                 node3d.global_transform = _cursor_piece_container.global_transform
+                if node3d is Piece3D and _draw_preview_root_node is Piece3D:
+                    var piece := node3d as Piece3D
+                    var preview_piece := _draw_preview_root_node as Piece3D
+                    var preview_extra_properties := preview_piece.get_property_values()
+                    for property_path in piece._extra_property_paths:
+                        piece.set_value(property_path, preview_extra_properties.get(property_path, null))
+                        piece.set_previous_value(property_path, preview_extra_properties.get(property_path, null))
                 var change := AddRemoveChange.create_from(node3d, AddRemoveChange.Action.ADD)
                 _paint_changes.append(change)
                 for extra_scene in _draw_extra_scenes:
@@ -1878,6 +1890,13 @@ func do_input_action(camera: Camera3D, mouse_position: Vector2, click: bool) -> 
         if pick_node is Node3D:
             var node3d: Node3D = pick_node
             _select_scene_in_palettes(node3d.scene_file_path)
+            if pick_node is Piece3D and _draw_preview_root_node is Piece3D:
+                var pick_piece := pick_node as Piece3D
+                var preview_piece := _draw_preview_root_node as Piece3D
+                var pick_extra_properties := pick_piece.get_property_values()
+                for property_path in preview_piece._extra_property_paths:
+                    preview_piece.set_value(property_path, pick_extra_properties.get(property_path, null))
+                    preview_piece.set_previous_value(property_path, pick_extra_properties.get(property_path, null))
             if _pick_copy_rotation:
                 _cursor_piece_container.global_rotation = node3d.global_rotation
             if _pick_copy_offset:
@@ -2501,6 +2520,7 @@ func clear_draw_preview() -> void:
     
     _draw_preview.queue_free()
     _draw_preview = null
+    _draw_preview_root_node = null
     _draw_preview_pieces.clear()
     _draw_preview_extra_pieces.clear()
 
@@ -2515,23 +2535,23 @@ func setup_draw_preview(scene: PackedScene) -> void:
         node.queue_free()
         return
     
-    var node3d := node as Node3D
-    
     _draw_preview = Node3D.new()
-    _draw_preview.add_child(node3d)
-    node3d.transform = Transform3D.IDENTITY
+    _cursor_piece_container.add_child(_draw_preview)
+
+    _draw_preview_root_node = node as Node3D
+    _draw_preview.add_child(_draw_preview_root_node)
+    _draw_preview_root_node.transform = Transform3D.IDENTITY
     groups_on_draw_preview.clear()
-    for group in node3d.get_groups():
+    for group in _draw_preview_root_node.get_groups():
         groups_on_draw_preview.append(group)
     # Add to custom groups
     for group in groups_to_add:
-        if node3d.is_in_group(group):
+        if _draw_preview_root_node.is_in_group(group):
             continue
-        node3d.add_to_group(group, true)
+        _draw_preview_root_node.add_to_group(group, true)
     _sync_group_checkboxes()
-    _cursor_piece_container.add_child(_draw_preview)
     _draw_preview.transform = Transform3D.IDENTITY
-    _draw_preview_pieces = Piece3D.find_descendant_pieces(node3d)
+    _draw_preview_pieces = Piece3D.find_descendant_pieces(_draw_preview_root_node)
 
     _draw_is_unique = false
     for preview_piece in _draw_preview_pieces:
@@ -2561,6 +2581,10 @@ func setup_draw_preview(scene: PackedScene) -> void:
         Piece3D.find_descendant_pieces(extra_node3d, _draw_preview_extra_pieces)
 
     _cursor_piece_outline.generate_from(_draw_preview)
+
+    var editor_selection := EditorInterface.get_selection()
+    editor_selection.clear()
+    editor_selection.add_node(_draw_preview_root_node)
 
 func auto_setup_draw_preview() -> void:
     if _draw_scene and (mode_buttons_group.get_pressed_button() == paint_mode_button or mode_buttons_group.get_pressed_button() == fill_mode_button):
