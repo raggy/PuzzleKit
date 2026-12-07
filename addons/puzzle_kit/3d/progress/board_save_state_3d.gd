@@ -63,7 +63,7 @@ func apply_to_board(board: Board3D, group_filter: String = "") -> bool:
         return false
 
     # We need a Piece3D for each PieceReference3D in changed_pieces
-    if not _dereference_states_from_pieces(changed_pieces, board_pieces_cache):
+    if not _dereference_states_from_pieces(board, changed_pieces, board_pieces_cache):
         print("BoardSaveState3D.apply_to_board(): Refusing to load, cannot match all changed pieces in board")
         board.revert_changes()
         _free_pieces(new_pieces)
@@ -163,7 +163,7 @@ func _recreate_pieces(board: Board3D, new_pieces: Array[Piece3D], board_pieces_c
 
     return true
 
-func _dereference_states_from_pieces(states: Array[PieceSaveState3D], pieces_cache: PieceReferenceCache3D) -> bool:
+func _dereference_states_from_pieces(board: Board3D, states: Array[PieceSaveState3D], pieces_cache: PieceReferenceCache3D) -> bool:
     var success: bool = true
 
     for piece_save_state in states:
@@ -172,7 +172,7 @@ func _dereference_states_from_pieces(states: Array[PieceSaveState3D], pieces_cac
             success = success and piece_save_state.parent_piece_ref.dereference_from(pieces_cache)
         if piece_save_state.checkpoint_parent_piece_ref:
             success = success and piece_save_state.checkpoint_parent_piece_ref and piece_save_state.checkpoint_parent_piece_ref.dereference_from(pieces_cache)
-        success = success and piece_save_state.dereference_properties(pieces_cache)
+        success = success and piece_save_state.dereference_properties(board, pieces_cache)
     
     return success
 

@@ -228,6 +228,17 @@ func get_property_values() -> Dictionary[NodePath, Variant]:
         property_values[property_path] = get_value(property_path)
     return property_values
 
+## Get info of property_path
+func get_property_info(property_path: NodePath) -> Dictionary:
+    if property_path.get_subname_count() == 0:
+        return {}
+    var property_name := property_path.get_subname(property_path.get_subname_count() - 1)
+    var node := get_node(property_path)
+    for property in node.get_property_list():
+        if property["name"] == property_name:
+            return property
+    return {}
+
 ## Returns true if Piece3D's `active` property is true, all its ancestor Piece3D are also `active` and `is_inside_tree()` is true
 func is_active_in_tree() -> bool:
     if not is_inside_tree():
