@@ -112,9 +112,13 @@ func _dereference_properties_dictionary(board: Board3D, properties: Dictionary[N
         if property_info["type"] == TYPE_OBJECT:
             if property_info["class_name"] in piece_classes:
                 var piece_ref_value: PieceReference3D = value
-                success = success and piece_ref_value.dereference_from(pieces_cache)
-                # Store Piece3D instead
-                dereferenced_properties[property_path] = piece_ref_value.piece
+                if piece_ref_value == null:
+                    # null PieceReference3D means Piece3D reference was null when saved
+                    dereferenced_properties[property_path] = null
+                else:
+                    success = success and piece_ref_value.dereference_from(pieces_cache)
+                    # Store Piece3D instead
+                    dereferenced_properties[property_path] = piece_ref_value.piece
                 continue
             elif property_info["class_name"] in node_classes:
                 var node_path_value: NodePath = value
@@ -124,7 +128,8 @@ func _dereference_properties_dictionary(board: Board3D, properties: Dictionary[N
                 else:
                     var node := board.get_node(node_path_value)
                     success = success and node != null
-                    # Store NodePath instead
+                    # Store Node instead
                     dereferenced_properties[property_path] = node
+                continue
         dereferenced_properties[property_path] = value
     return success

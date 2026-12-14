@@ -58,7 +58,7 @@ func dereference_from(cache: PieceReferenceCache3D) -> bool:
     var piece_index := cache.pieces.rfind_custom(_does_piece_match)
     # No pieces matched
     if piece_index == -1:
-        print("PieceReference3D.dereference_from(): Couldn't deference piece with original_active: %s, original_transform: %s, original_descendant_path: %s, scene_file_path: %s" % [original_active, original_transform, original_descendant_path, scene_file_path])
+        print_debug("PieceReference3D.dereference_from(): Couldn't deference piece with original_active: %s, original_transform: %s, original_descendant_path: %s, original_relative_node_path: %s, scene_file_path: %s" % [original_active, original_transform, original_descendant_path, original_relative_node_path, scene_file_path])
         return false
     
     piece = cache.pieces[piece_index]

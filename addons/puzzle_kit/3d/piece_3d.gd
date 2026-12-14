@@ -60,6 +60,7 @@ var _parent_piece: Piece3D
 var _has_entered_tree: bool = false
 
 var _extra_property_paths: Array[NodePath] = []
+var _extra_property_path_to_node: Dictionary[NodePath, Node] = {}
 
 var _previous_active: bool
 var _previous_parent_piece: Piece3D
@@ -73,6 +74,10 @@ var _original_ancestor: Piece3D
 var _original_descendant_path: String
 var _original_node_path: String
 var _original_property_values: Dictionary[NodePath, Variant] = {}
+
+var _active_has_changed: bool = false
+var _parent_piece_has_changed: bool = false
+var _transform_has_changed: bool = false
 
 @warning_ignore_start("unused_private_class_variable")
 var _board_cached_active: bool
@@ -97,6 +102,9 @@ func _enter_tree() -> void:
             _original_descendant_path = owner.get_path_to(self)
         _original_node_path = get_path()
         flags = GroupFilter.groups_to_flags(get_groups())
+        _active_has_changed = false
+        _parent_piece_has_changed = false
+        _transform_has_changed = false
 
     _board = _find_board()
 
@@ -110,7 +118,10 @@ func _ready() -> void:
 func _notification(what: int) -> void:
     match what:
         NOTIFICATION_TRANSFORM_CHANGED:
-            if _board and _board_cached_active: _board._update_piece_cell(self)
+            if _board and _board_cached_active:
+                _board._update_piece_cell(self)
+            if is_inside_tree():
+                _transform_has_changed = not global_basis.is_equal_approx(_original_transform.basis) and global_position.round() != _original_transform.origin.round()
         NOTIFICATION_PREDELETE:
             parent_piece = null
             _board = null
@@ -190,6 +201,7 @@ func register_property(property_path: NodePath) -> void:
     if property_path in _extra_property_paths:
         return
     _extra_property_paths.append(property_path)
+    _extra_property_path_to_node[property_path] = get_node(property_path)
     var value: Variant = get_value(property_path)
     set_previous_value(property_path, value)
     set_original_value(property_path, value)
@@ -197,7 +209,7 @@ func register_property(property_path: NodePath) -> void:
 
 ## Get value for a property
 func get_value(property_path: NodePath) -> Variant:
-    var node := get_node(property_path)
+    var node := _extra_property_path_to_node[property_path]
     return node.get_indexed(property_path.slice(-1))
 
 ## Get previous value for a tracked property registered with `register_property`
@@ -210,7 +222,7 @@ func get_original_value(property_path: NodePath) -> Variant:
 
 ## Set value for a property
 func set_value(property_path: NodePath, value: Variant) -> void:
-    var node := get_node(property_path)
+    var node := _extra_property_path_to_node[property_path]
     return node.set_indexed(property_path.slice(-1), value)
 
 ## Set previous value for a tracked property registered with `register_property`
@@ -253,6 +265,7 @@ func set_active(value: bool) -> void:
         return
     
     active = value
+    _active_has_changed = value != _original_active
     
     _update_board_state(true)
 
@@ -352,6 +365,7 @@ func _set_parent_piece_no_scene_tree_changes(value: Piece3D) -> void:
     if _parent_piece:
         _parent_piece._child_pieces.erase(self)
     _parent_piece = value
+    _parent_piece_has_changed = value != _original_parent_piece
     if value:
         value._child_pieces.append(self)
 

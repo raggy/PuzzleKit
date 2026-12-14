@@ -40,7 +40,12 @@ func queue_after(animation: PieceAnimation3D, after_animations: Array[PieceAnima
     if not animation:
         return
 
-    animation._queued_after = after_animations.duplicate()
+    animation._queued_after = _validate_animation_list(after_animations.duplicate())
+
+    if animation._queued_after.is_empty():
+        play(animation)
+        return
+
     _animations_queued.append(animation)
 
 ## Queue animation to play after the piece's latest animation in the queue
@@ -223,6 +228,17 @@ func _queue_free_animations(animations: Array[PieceAnimation3D]) -> void:
         animation.queue_free()
     
     animations.clear()
+
+## Removes null entries and entries queued for deletion
+func _validate_animation_list(animations: Array[PieceAnimation3D]) -> Array[PieceAnimation3D]:
+    var deleted_count := 0
+    for i in range(animations.size()):
+        var animation_index := i - deleted_count
+        var animation := animations[animation_index]
+        if animation == null or animation.is_queued_for_deletion():
+            animations.remove_at(animation_index)
+            deleted_count += 1
+    return animations
 
 #region Filters
 func _is_animation_piece_in_group(animation: PieceAnimation3D, group: String) -> bool:

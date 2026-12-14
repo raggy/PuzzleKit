@@ -131,12 +131,12 @@ func _recreate_pieces(board: Board3D, new_pieces: Array[Piece3D], board_pieces_c
     # Dereference parent pieces
     for state in created_pieces:
         if state.parent_piece_ref:
-            if not state.parent_piece_ref.dereference_from(new_pieces_cache) or not state.parent_piece_ref.dereference_from(board_pieces_cache):
-                printerr("BoardSaveState3D._recreate_pieces() failed: couldn't dereference state.parent_piece_ref")
+            if not state.parent_piece_ref.dereference_from(new_pieces_cache) and not state.parent_piece_ref.dereference_from(board_pieces_cache):
+                printerr("BoardSaveState3D._recreate_pieces() failed: couldn't dereference state.parent_piece_ref for %s" % state.piece_ref.scene_file_path)
                 return false
         if state.checkpoint_parent_piece_ref:
-            if not state.checkpoint_parent_piece_ref.dereference_from(new_pieces_cache) or not state.checkpoint_parent_piece_ref.dereference_from(board_pieces_cache):
-                printerr("BoardSaveState3D._recreate_pieces() failed: couldn't dereference state.checkpoint_parent_piece_ref")
+            if not state.checkpoint_parent_piece_ref.dereference_from(new_pieces_cache) and not state.checkpoint_parent_piece_ref.dereference_from(board_pieces_cache):
+                printerr("BoardSaveState3D._recreate_pieces() failed: couldn't dereference state.checkpoint_parent_piece_ref for %s" % state.piece_ref.scene_file_path)
                 return false
 
     # Set state and add pieces to board
@@ -149,7 +149,6 @@ func _recreate_pieces(board: Board3D, new_pieces: Array[Piece3D], board_pieces_c
             piece_board = board
 
         piece.active = state.active
-        piece.parent_piece = state.parent_piece_ref.piece if state.parent_piece_ref else null
         piece.transform = piece_board.global_transform.affine_inverse() * state.transform
 
         if piece.history:
@@ -157,7 +156,10 @@ func _recreate_pieces(board: Board3D, new_pieces: Array[Piece3D], board_pieces_c
             piece.history._checkpoint_parent_piece = state.checkpoint_parent_piece_ref.piece if state.checkpoint_parent_piece_ref else null
             piece.history._checkpoint_transform = state.checkpoint_transform
 
-        piece_board.add_child(piece, true)
+        if state.parent_piece_ref and state.parent_piece_ref.piece:
+            state.parent_piece_ref.piece.add_child(piece, true)
+        else:
+            piece_board.add_child(piece, true)
         # Override _previous_active so we don't create unnecessary undo history
         piece._previous_active = state.active
 
@@ -167,11 +169,21 @@ func _dereference_states_from_pieces(board: Board3D, states: Array[PieceSaveStat
     var success: bool = true
 
     for piece_save_state in states:
-        success = success and piece_save_state.piece_ref and piece_save_state.piece_ref.dereference_from(pieces_cache)
+        var derefed_piece := piece_save_state.piece_ref and piece_save_state.piece_ref.dereference_from(pieces_cache)
+        success = success and derefed_piece
+        if piece_save_state.piece_ref and not derefed_piece:
+            print("Failed to dereference piece for %s" % piece_save_state.piece_ref.original_relative_node_path)
+
         if piece_save_state.parent_piece_ref:
-            success = success and piece_save_state.parent_piece_ref.dereference_from(pieces_cache)
+            var derefed_parent_piece := piece_save_state.parent_piece_ref.dereference_from(pieces_cache)
+            success = success and derefed_parent_piece
+            if not derefed_parent_piece:
+                print("Failed to dereference parent piece at %s for %s" % [piece_save_state.parent_piece_ref.original_relative_node_path, piece_save_state.piece_ref.original_relative_node_path])
         if piece_save_state.checkpoint_parent_piece_ref:
-            success = success and piece_save_state.checkpoint_parent_piece_ref and piece_save_state.checkpoint_parent_piece_ref.dereference_from(pieces_cache)
+            var derefed_checkpoint_parent_piece := piece_save_state.checkpoint_parent_piece_ref and piece_save_state.checkpoint_parent_piece_ref.dereference_from(pieces_cache)
+            success = success and derefed_checkpoint_parent_piece
+            if piece_save_state.checkpoint_parent_piece_ref and not derefed_checkpoint_parent_piece:
+                print("Failed to dereference parent piece at %s for %s" % [piece_save_state.parent_piece_ref.original_relative_node_path, piece_save_state.piece_ref.original_relative_node_path])
         success = success and piece_save_state.dereference_properties(board, pieces_cache)
     
     return success
