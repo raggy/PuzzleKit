@@ -54,8 +54,6 @@ func save() -> bool:
     return false
 
 func load() -> bool:
-    if OS.has_feature("editor"): return false
-        
     var file_path := get_file_path()
     # Invalid file path
     if file_path.is_empty():
